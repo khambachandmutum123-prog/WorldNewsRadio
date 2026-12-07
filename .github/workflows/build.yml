@@ -9,8 +9,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project
-        run: unzip -o WorldNewsRadio.zip -d src
+        with:
+          fetch-depth: 0
+      - name: Unzip newest uploaded project zip
+        run: |
+          f=$(git log -1 --diff-filter=AM --name-only --pretty=format: -- '*.zip' | grep -v '^$' | head -n1)
+          echo "Using: $f"
+          unzip -o "$f" -d src
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
