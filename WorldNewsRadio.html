@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="mobile-web-app-capable" content="yes">
+<title>World News Radio</title>
+<style>
+/* VOICE calm, clear news radio · IDEA a pocket shortwave receiver · PICTURE dial with a glowing needle
+   COLOUR night panel, BBC red / VOA blue as station lights · TYPE system sans, big station names · LAYOUT one column, thumb-reachable */
+:root{--bg:#0e1116;--panel:#161b22;--line:#2a313c;--ink:#f2f4f7;--muted:#8b95a3;--red:#e53935;--ok:#7ce38b;--bad:#ff8a80}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:max(20px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));max-width:560px;margin-inline:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+h1{font-size:30px;line-height:1.1;margin:8px 0 2px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 18px}
+.dial{position:relative;height:120px;border-radius:18px;background:linear-gradient(#1b222c,#12171e);border:1px solid var(--line);overflow:hidden;margin-bottom:16px}
+.dial .scale{position:absolute;inset:auto 16px 26px 16px;height:30px;background:repeating-linear-gradient(90deg,#55606e 0 1px,transparent 1px 12px)}
+.dial .scale::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#8b95a3 0 2px,transparent 2px 60px);height:14px;top:-4px}
+.dial .needle{position:absolute;top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--needle,#8b95a3);box-shadow:0 0 14px var(--needle,transparent);left:var(--pos,50%);transition:left .6s cubic-bezier(.3,1.4,.5,1),background .3s}
+.dial .freq{position:absolute;left:16px;top:10px;font-size:13px;color:var(--muted)}
+.dial.on .needle{animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 4px var(--needle)}}
+.st{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--panel);color:var(--ink);border:2px solid var(--line);
+  border-radius:16px;padding:16px;margin-bottom:12px;font:inherit;cursor:pointer;min-height:84px}
+.st .bar{width:6px;align-self:stretch;border-radius:3px}
+.st b{display:block;font-size:19px}
+.st small{color:var(--muted);font-size:13px}
+.st .badge{margin-left:auto;font-weight:700;font-size:14px;color:var(--muted);white-space:nowrap}
+.st.sel{background:#1c2430}
+.st.live .badge{color:#ff5252}
+.panel{background:var(--panel);border-radius:16px;padding:18px;margin-top:4px}
+#now{font-size:20px;font-weight:700}
+#status{color:var(--muted);font-size:14px;min-height:42px;margin-top:4px}
+#play{width:100%;height:64px;border:0;border-radius:32px;background:var(--red);color:#fff;font:700 20px system-ui,sans-serif;margin-top:12px;cursor:pointer}
+#play:active{filter:brightness(.85)}
+.row{display:flex;gap:10px;margin-top:10px}
+.ghost{flex:1;height:48px;border-radius:24px;border:1px solid #3a4350;background:transparent;color:var(--ink);font:15px system-ui,sans-serif;cursor:pointer}
+.ghost:disabled{opacity:.45}
+.vol{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--muted);font-size:13px}
+.vol input{flex:1;accent-color:var(--red);height:32px}
+.tip{color:var(--muted);font-size:13px;margin-top:18px}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);padding:20px}
+dialog::backdrop{background:#000a}
+dialog input{width:100%;font:16px system-ui,sans-serif;padding:12px;border-radius:10px;border:1px solid #3a4350;background:#0e1116;color:var(--ink);margin:10px 0}
+dialog .row button{flex:1;height:44px;border-radius:22px;font:15px system-ui,sans-serif;cursor:pointer;border:1px solid #3a4350;background:transparent;color:var(--ink)}
+dialog .row .save{background:var(--red);border-color:var(--red);color:#fff}
+</style>
+</head>
+<body>
+<h1>World News Radio</h1>
+<p class="sub">BBC World Service · Voice of America</p>
+
+<div class="dial" id="dial" aria-hidden="true"><span class="freq" id="freq">Tuned out</span><div class="scale"></div><div class="needle"></div></div>
+
+<div id="list"></div>
+
+<div class="panel">
+  <div id="now">BBC World Service</div>
+  <div id="status">Tap a station to listen</div>
+  <button id="play">▶  Play</button>
+  <div class="row">
+    <button class="ghost" id="sleep" disabled>Sleep timer: Off</button>
+  </div>
+  <label class="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.05" value="1"></label>
+</div>
+
+<p class="tip">Press and hold a station to change its stream link. To use this as an app: Chrome menu ⋮, then "Add to Home screen". Keep Chrome open in the background while listening.</p>
+
+<dialog id="dlg">
+  <b id="dlgTitle">Stream link</b>
+  <div style="color:var(--muted);font-size:13px;margin-top:6px">Paste a new http/https stream link. It is tried before the built-in links. Leave empty to use the built-in links.</div>
+  <input id="dlgInput" type="url" placeholder="https://…" autocomplete="off">
+  <div class="row"><button id="dlgReset">Reset</button><button id="dlgCancel">Cancel</button><button class="save" id="dlgSave">Save</button></div>
+</dialog>
+
+<audio id="au" preload="none"></audio>
+
+<script>
+{
+const STATIONS = [
+  {id:'bbc', name:'BBC World Service', tag:'International news, 24 hours · English', color:'#e53935', pos:'28%', freq:'BBC · London',
+   urls:['https://stream.live.vc.bbcmedia.co.uk/bbc_world_service',
+         'https://as-hls-ww-live.akamaized.net/pool_87948813/live/ww/bbc_world_service/bbc_world_service.isml/bbc_world_service-audio%3d96000.norewind.m3u8']},
+  {id:'voa', name:'Voice of America', tag:'VOA Global English · News', color:'#3d7fe0', pos:'72%', freq:'VOA · Washington',
+   urls:['https://voa-ingest.akamaized.net/hls/live/2035206/161_352R/playlist.m3u8',
+         'https://voaaudio-lh.akamaihd.net/i/PACKVOA161_352R@825053/master.m3u8']}
+];
+const SLEEP = [0, 15, 30, 60, 90];
+const ROUNDS = 3, TIMEOUT = 20000;
+const $ = id => document.getElementById(id);
+const au = $('au');
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('wnr_' + k); return v === null ? d : v; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem('wnr_' + k, v); } catch(e){} }
+};
+const validUrl = u => /^https?:\/\/[^\s\/]+\.[^\s]+$/i.test((u || '').trim());
+const linksFor = s => { const c = store.get('url_' + s.id, '').trim(); const l = validUrl(c) ? [c] : []; s.urls.forEach(u => { if (!l.includes(u)) l.push(u); }); return l; };
+
+let selected = STATIONS.find(s => s.id === store.get('last', 'bbc')) || STATIONS[0];
+let state = 'idle', current = null, links = [], idx = 0, round = 0, timer = null, sleepAt = 0, sleepTimer = null;
+
+// ---- station cards
+$('list').innerHTML = STATIONS.map(s =>
+  `<button class="st" data-id="${s.id}"><span class="bar" style="background:${s.color}"></span>
+   <span><b>${s.name}</b><small>${s.tag}</small></span><span class="badge">▶</span></button>`).join('');
+document.querySelectorAll('.st').forEach(el => {
+  const s = STATIONS.find(x => x.id === el.dataset.id);
+  let hold = null, held = false;
+  const start = () => { held = false; hold = setTimeout(() => { held = true; editLink(s); }, 600); };
+  const cancel = () => clearTimeout(hold);
+  el.addEventListener('pointerdown', start);
+  ['pointerup','pointerleave','pointercancel'].forEach(e => el.addEventListener(e, cancel));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('click', () => { if (held) return; tap(s); });
+});
+
+function tap(s){
+  const active = state !== 'idle' && state !== 'error';
+  selected = s; store.set('last', s.id);
+  if (!(active && current === s)) play(s); else render();
+}
+
+// ---- playback with fallback links and reconnect
+function play(s){
+  current = s; links = linksFor(s); idx = 0; round = 0;
+  open();
+}
+function open(){
+  clearTimeout(timer);
+  set('connecting', idx || round ? `Reconnecting… (link ${idx + 1} of ${links.length})` : 'Connecting…');
+  au.src = links[idx];
+  au.volume = +$('vol').value;
+  const p = au.play();
+  if (p && p.catch) p.catch(err => { if (err && err.name === 'NotAllowedError') stop('Tap Play to start (browser blocked autoplay)'); });
+  timer = setTimeout(() => fail('connection timed out'), TIMEOUT);
+}
+function fail(reason){
+  if (!current) return;
+  clearTimeout(timer);
+  if (idx + 1 < links.length){ idx++; open(); return; }
+  if (round + 1 < ROUNDS){ round++; idx = 0; set('connecting', `Reconnecting in ${3 * round} s…`); timer = setTimeout(open, 3000 * round); return; }
+  stop(`Station not reachable (${reason}). Check your internet, or press and hold the station to set a new link.`, true);
+}
+function stop(msg, isError){
+  clearTimeout(timer); clearTimeout(sleepTimer); sleepAt = 0;
+  current = null;
+  au.pause(); au.removeAttribute('src'); au.load();
+  set(isError ? 'error' : 'idle', msg || 'Stopped');
+}
+au.addEventListener('playing', () => { clearTimeout(timer); round = 0; set('playing', 'Live'); });
+au.addEventListener('waiting', () => { if (current) set('connecting', 'Buffering…'); });
+au.addEventListener('error', () => { if (current) fail('stream error'); });
+au.addEventListener('ended', () => { if (current) fail('stream ended'); });
+au.addEventListener('stalled', () => { if (current && state === 'playing') { clearTimeout(timer); timer = setTimeout(() => fail('stream stalled'), TIMEOUT); } });
+au.addEventListener('pause', () => { if (current && state === 'playing' && !au.ended) { /* paused from lock screen */ stop('Paused'); } });
+window.addEventListener('online', () => { if (current && state !== 'playing') { round = 0; idx = 0; open(); } });
+
+$('play').addEventListener('click', () => {
+  if (state === 'idle' || state === 'error') play(selected); else stop('Stopped');
+});
+$('vol').addEventListener('input', e => { au.volume = +e.target.value; store.set('vol', e.target.value); });
+$('vol').value = store.get('vol', '1');
+
+// ---- sleep timer
+$('sleep').addEventListener('click', () => {
+  if (!current) return;
+  const rem = sleepAt ? Math.ceil((sleepAt - Date.now()) / 60000) : 0;
+  const next = rem ? (SLEEP.find(m => m > rem) || 0) : SLEEP[1];
+  clearTimeout(sleepTimer);
+  sleepAt = next ? Date.now() + next * 60000 : 0;
+  if (next) sleepTimer = setTimeout(() => stop('Sleep timer finished'), next * 60000);
+  tick();
+});
+const fmt = ms => { const t = Math.ceil(ms / 1000), m = Math.floor(t / 60), s = t % 60; return m + ':' + String(s).padStart(2, '0'); };
+function tick(){ $('sleep').textContent = sleepAt ? 'Sleep timer: ' + fmt(Math.max(0, sleepAt - Date.now())) : 'Sleep timer: Off'; }
+setInterval(tick, 1000);
+
+// ---- lock-screen / notification controls
+function media(){
+  if (!('mediaSession' in navigator)) return;
+  const s = current || selected;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({title: s.name, artist: 'Live radio', album: 'World News Radio'});
+    navigator.mediaSession.setActionHandler('play', () => play(selected));
+    navigator.mediaSession.setActionHandler('pause', () => stop('Stopped'));
+    navigator.mediaSession.setActionHandler('stop', () => stop('Stopped'));
+    navigator.mediaSession.setActionHandler('nexttrack', () => tap(STATIONS[(STATIONS.indexOf(s) + 1) % STATIONS.length]));
+    navigator.mediaSession.setActionHandler('previoustrack', () => tap(STATIONS[(STATIONS.indexOf(s) + 1) % STATIONS.length]));
+  } catch(e){}
+}
+
+// ---- screen
+function set(st, msg){ state = st; $('status').textContent = msg; render(); }
+function render(){
+  const active = state !== 'idle' && state !== 'error';
+  const s = active && current ? current : selected;
+  $('now').textContent = s.name;
+  $('status').style.color = state === 'error' ? 'var(--bad)' : state === 'playing' ? 'var(--ok)' : 'var(--muted)';
+  $('play').textContent = active ? '■  Stop' : '▶  Play';
+  $('sleep').disabled = !active;
+  const d = $('dial');
+  d.classList.toggle('on', state === 'playing');
+  d.style.setProperty('--pos', active ? s.pos : '50%');
+  d.style.setProperty('--needle', active ? s.color : '#8b95a3');
+  $('freq').textContent = active ? s.freq : 'Tuned out';
+  document.querySelectorAll('.st').forEach(el => {
+    const st = STATIONS.find(x => x.id === el.dataset.id);
+    el.classList.toggle('sel', st === s);
+    el.style.borderColor = st === s ? st.color : '';
+    const live = active && current === st;
+    el.classList.toggle('live', live);
+    el.querySelector('.badge').textContent = live ? '● LIVE' : '▶';
+  });
+  tick(); media();
+}
+
+// ---- edit link dialog
+let editing = null;
+function editLink(s){
+  editing = s;
+  $('dlgTitle').textContent = s.name + ' stream link';
+  $('dlgInput').value = store.get('url_' + s.id, '');
+  if ($('dlg').showModal) $('dlg').showModal();
+}
+$('dlgCancel').addEventListener('click', () => $('dlg').close());
+$('dlgReset').addEventListener('click', () => { store.set('url_' + editing.id, ''); $('dlg').close(); set(state, 'Built-in links restored'); });
+$('dlgSave').addEventListener('click', () => {
+  const v = $('dlgInput').value.trim();
+  if (v && !validUrl(v)) { $('dlgInput').setCustomValidity('Must start with http:// or https://'); $('dlgInput').reportValidity(); return; }
+  store.set('url_' + editing.id, v); $('dlg').close(); set(state, 'Link saved. Tap the station to play.');
+});
+$('dlgInput').addEventListener('input', e => e.target.setCustomValidity(''));
+
+render();
+}
+</script>
+</body>
+</html>
