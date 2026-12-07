@@ -1,0 +1,25 @@
+name: First upload - World News Radio ap APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -o WorldNewsRadio.zip -d src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Test and build APK
+        working-directory: src/WorldNewsRadio
+        run: chmod +x gradlew && ./gradlew --no-daemon testDebugUnitTest assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorldNewsRadio-apk
+          path: src/WorldNewsRadio/app/build/outputs/apk/release/*.apk
